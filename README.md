@@ -48,6 +48,16 @@ flowchart TD
 - Power BI, Semantic Models, and DAX
 - Git and GitHub
 
+
+## Dashboard Preview
+
+![Sales Performance Dashboard](sales-dashboard.png)
+
+The dashboard presents sales KPIs, monthly trends,
+customer comparisons, and month-over-month analysis.
+
+Note: December 2026 is a partial reporting month.
+
 ## Key Features
 
 - Automated data ingestion and transformation
