@@ -1,0 +1,114 @@
+table FactSales
+	lineageTag: fd00e382-69db-4819-baab-aa89be288496
+	sourceLineageTag: [dbo].[FactSales]
+
+	measure 'Total Sales' =
+			
+			// how to have several lines without running in dax:
+			// alt + Enter or Shift + Enter
+			// Purpose: Calculate total sales.
+			// responds to customer and date filters
+			SUM(FactSales[Amount])
+		formatString: 0
+		lineageTag: c35b9ffe-e14f-494b-ba18-88b10fb585a8
+
+		changedProperty = Name
+
+	measure 'Total Orders' =
+			
+			// Purpose:
+			// count the number of sales orders
+			// the result changes based on the report filters
+			COUNTROWS(FactSales)
+		formatString: 0
+		lineageTag: eee69e5b-b4db-45a5-b3af-1cd0f223c4d8
+
+		changedProperty = Name
+
+	measure 'Average Order Value' =
+			
+			// purpose:
+			// calculate the average monetary val of each order
+			// reuse the two measures we already created
+			DIVIDE([Total Sales],[Total Orders])
+		formatString: 0
+		lineageTag: 8d362e33-7293-4304-b7fe-dad49d93d835
+
+		changedProperty = Name
+
+	measure 'Previous Month Sales' =
+			
+			// Purpose: Calculate sales of the previous month
+			CALCULATE(
+			    [Total Sales],
+			    DATEADD(DimDate[Date],-1,MONTH)
+			)
+		formatString: 0
+		lineageTag: 01767cc5-5a84-427b-aee9-5d148efa19a5
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+	measure 'MoM Growth %' =
+			
+			// Purpose: Calculate monthly sales growth percentage
+			DIVIDE(
+			    [Total Sales]-[Previous Month Sales],
+			    [Previous Month Sales]
+			    )
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 906ce607-2d80-4d37-a410-a5e4b9995758
+
+		changedProperty = Name
+
+		changedProperty = FormatString
+
+	column OrderID
+		dataType: int64
+		formatString: 0
+		lineageTag: dfb91964-1273-4da5-8bb7-3d88a58101b6
+		sourceLineageTag: OrderID
+		summarizeBy: count
+		sourceColumn: OrderID
+
+		annotation SummarizationSetBy = Automatic
+
+	column CustomerKey
+		dataType: int64
+		formatString: 0
+		lineageTag: 44a802ff-8b54-4c9a-8881-45e3fcb7e46d
+		sourceLineageTag: CustomerKey
+		summarizeBy: none
+		sourceColumn: CustomerKey
+
+		annotation SummarizationSetBy = Automatic
+
+	column OrderDate
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 3340c712-5d40-46fa-bc04-b275761f8827
+		sourceLineageTag: OrderDate
+		summarizeBy: none
+		sourceColumn: OrderDate
+
+		annotation SummarizationSetBy = Automatic
+
+	column Amount
+		dataType: double
+		lineageTag: 003334fb-dfee-4866-97e7-715ee1a34262
+		sourceLineageTag: Amount
+		summarizeBy: sum
+		sourceColumn: Amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition FactSales = entity
+		mode: directLake
+		source
+			entityName: FactSales
+			schemaName: dbo
+			expressionSource: 'DirectLake - ManufacturingWarehouse'
+

@@ -1,0 +1,131 @@
+{
+  "properties": {
+    "jobMode": "CDC",
+    "source": {
+      "type": "LakehouseTable",
+      "connectionSettings": {
+        "type": "Lakehouse",
+        "typeProperties": {
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "artifactId": "407e3510-5ad6-a4fe-42cc-d877b4aed6c5",
+          "rootFolder": "Tables"
+        },
+        "externalReferences": {
+          "connection": "27cdf693-4af0-4a32-8d03-25f96f4658f9"
+        }
+      }
+    },
+    "destination": {
+      "type": "LakehouseTable",
+      "connectionSettings": {
+        "type": "Lakehouse",
+        "typeProperties": {
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "artifactId": "407e3510-5ad6-a4fe-42cc-d877b4aed6c5",
+          "rootFolder": "Tables"
+        }
+      }
+    },
+    "policy": {
+      "timeout": "0.12:00:00",
+      "retry": 0
+    }
+  },
+  "activities": [
+    {
+      "id": "c938affd-c8bb-46ef-bb11-78f7499f5df6",
+      "properties": {
+        "source": {
+          "datasetSettings": {
+            "schema": "dbo",
+            "table": "sales"
+          },
+          "changeDataSettings": {
+            "readMethod": "SnapshotPlusIncremental",
+            "columns": [
+              {
+                "name": "OrderID",
+                "type": "Int32",
+                "physicalType": "integer"
+              }
+            ],
+            "nullWatermarkBehavior": "Skip"
+          },
+          "partitionSettings": {
+            "partitionOption": "None"
+          }
+        },
+        "destination": {
+          "upsertSettings": {
+            "keys": [
+              "OrderID"
+            ]
+          },
+          "writeBehavior": "Upsert",
+          "datasetSettings": {
+            "schema": "dbo",
+            "table": "lab_bronze_sales_incremental"
+          },
+          "applyVOrder": false,
+          "enableTimestampNtz": false
+        },
+        "enableStaging": false,
+        "translator": {
+          "type": "TabularTranslator",
+          "mappings": [
+            {
+              "source": {
+                "name": "OrderID",
+                "type": "Int32",
+                "physicalType": "integer"
+              },
+              "destination": {
+                "name": "OrderID",
+                "physicalType": "integer"
+              }
+            },
+            {
+              "source": {
+                "name": "CustomerName",
+                "type": "String",
+                "physicalType": "string"
+              },
+              "destination": {
+                "name": "CustomerName",
+                "physicalType": "string"
+              }
+            },
+            {
+              "source": {
+                "name": "OrderDate",
+                "type": "Date",
+                "physicalType": "date"
+              },
+              "destination": {
+                "name": "OrderDate",
+                "physicalType": "date"
+              }
+            },
+            {
+              "source": {
+                "name": "Amount",
+                "type": "Double",
+                "physicalType": "double"
+              },
+              "destination": {
+                "name": "Amount",
+                "physicalType": "double"
+              }
+            }
+          ]
+        },
+        "typeConversionSettings": {
+          "typeConversion": {
+            "allowDataTruncation": true,
+            "treatBooleanAsNumber": false
+          }
+        }
+      }
+    }
+  ]
+}

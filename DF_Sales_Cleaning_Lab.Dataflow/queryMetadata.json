@@ -1,0 +1,29 @@
+{
+  "formatVersion": "202502",
+  "computeEngineSettings": {
+    "allowModernEvaluationEngine": true
+  },
+  "name": "DF_Sales_Cleaning_Lab",
+  "queryGroups": [],
+  "documentLocale": "en-GB",
+  "queriesMetadata": {
+    "Sales_Cleaned_PQ": {
+      "queryId": "f27b594e-2fad-41a5-b474-56ddcbb39e64",
+      "queryName": "Sales_Cleaned_PQ",
+      "loadEnabled": false
+    },
+    "Sales_Cleaned_PQ_DataDestination": {
+      "queryId": "9dd5ab11-f3d3-48d2-b0f9-b542e04e047d",
+      "queryName": "Sales_Cleaned_PQ_DataDestination",
+      "isHidden": true,
+      "loadEnabled": false
+    }
+  },
+  "connections": [
+    {
+      "path": "Lakehouse",
+      "kind": "Lakehouse",
+      "connectionId": "{\"ClusterId\":\"980e2934-91a8-461b-b5bf-9503a4312254\",\"DatasourceId\":\"27cdf693-4af0-4a32-8d03-25f96f4658f9\"}"
+    }
+  ]
+}

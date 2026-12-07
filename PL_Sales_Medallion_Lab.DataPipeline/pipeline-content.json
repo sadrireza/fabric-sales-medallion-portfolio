@@ -1,0 +1,222 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "InvokeCopyJob",
+        "typeProperties": {
+          "copyJobId": "c851c106-5574-9a6f-4042-64044e7de124",
+          "workspaceId": "00000000-0000-0000-0000-000000000000"
+        },
+        "externalReferences": {
+          "connection": "96d920cc-e26b-4f11-966d-6e6c9c4f81dc"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run_CopyJob_Bronze",
+        "dependsOn": []
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "edc2e2a8-daa1-bee3-4cb8-b2deceaf1e7a",
+          "workspaceId": "00000000-0000-0000-0000-000000000000"
+        },
+        "externalReferences": {
+          "connection": "17909c5e-2a6c-41ad-8004-108016d95f46"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run_Medallion_Notebook",
+        "dependsOn": [
+          {
+            "activity": "Run_CopyJob_Bronze",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "RefreshDataflow",
+        "typeProperties": {
+          "dataflowId": "499cc46a-6d22-81b2-49f5-5c0794eb8ce8",
+          "workspaceId": "00000000-0000-0000-0000-000000000000",
+          "notifyOption": "NoNotification",
+          "dataflowType": "DataflowFabric",
+          "executeMashupQueriesOnly": true
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Run_Dataflow_Cleaning",
+        "dependsOn": [
+          {
+            "activity": "Run_CopyJob_Bronze",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "-- purpose: synchronize silver sales with warehouse factsales\n\n-- avoid duplicate orders when the pipeline runs again\n\n\n\nmerge dbo.FactSales as target\n\n\n\nusing (\n\n    -- read cleaned sales and find each customer's key\n\n    select\n\n    s.OrderID,\n\n    d.CustomerKey,\n\n    s.OrderDate,\n\n    s.Amount\n\nfrom ManufacturingLakehouse.dbo.lab_silver_sales_dataflow as s\n\n    inner join dbo.DimCustomer as d\n\n    on trim(s.CustomerName) = trim(d.CustomerName)\n\n)as source\n\n\n\n-- match orders using their unique orderid\n\non target.OrderID = source.OrderID\n\n\n\n-- update existing orders if their values changed\n\nwhen matched and (\n\n    target.CustomerKey <> source.CustomerKey\n\n    OR target.OrderDate <> source.OrderDate\n\n    OR target.Amount <> source.Amount\n\n)\n\nthen update set\n\n    CustomerKey = source.CustomerKey,\n\n    OrderDate = source.OrderDate,\n\n    Amount = source.Amount\n\n\n\n-- insert orders that don't exist in FactSales\n\nwhen not matched by target\n\nthen insert (OrderID, CustomerKey, OrderDate, Amount)\n\nvalues(\n\n    source.OrderID,\n\n    source.CustomerKey,\n\n    source.OrderDate,\n\n    source.Amount\n\n);\n",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "ManufacturingWarehouse",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "751156ba-1424-9799-4041-168a7d2b7d96",
+              "endpoint": "2p7yfffm4w4enddp2ksrz2p3fe-jgnjkezjhu5u5ns6nzvttknuce.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Load_Warehouse_Sales",
+        "dependsOn": [
+          {
+            "activity": "Validate_Silver_Quality",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Fail",
+        "typeProperties": {
+          "message": "Failed to load sales into Warehouse. Check the MERGE script.",
+          "errorCode": "WAREHOUSE_LOAD_FAILED"
+        },
+        "name": "Fail_Warehouse_Load",
+        "dependsOn": [
+          {
+            "activity": "Load_Warehouse_Sales",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "-- Purpose: Stop loading if a Silver customer\r\n-- does not exist in DimCustomer.\r\n-- (mandatory control for new customers)\r\n\r\nif exists (\r\n    select 1\r\n    from ManufacturingLakehouse.dbo.lab_silver_sales_dataflow AS s\r\n\r\n    left join dbo.DimCustomer AS d\r\n    on trim(s.CustomerName) = trim(d.CustomerName)\r\n\r\n    where d.CustomerKey is Null\r\n)\r\nbegin\r\nthrow 51001, 'Customer missing from DimCustomer.', 1;\r\nend;\r\n\r\n\r\n\r\n--Quality rule 2:\r\n-- reject missing required fields and invalid sales amounts\r\n\r\nif exists (\r\n    select 1\r\n    from ManufacturingLakehouse.dbo.lab_silver_sales_dataflow\r\n    where OrderID is Null\r\n    or CustomerName is Null\r\n    or trim(CustomerName) = ''  --customername should not be empty string\r\n    or OrderDate is Null\r\n    or Amount is Null\r\n    or Amount <= 0\r\n)\r\nbegin\r\nthrow 51002, 'Invalid sales data in Silver.', 1;\r\nend;",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "ManufacturingWarehouse",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "751156ba-1424-9799-4041-168a7d2b7d96",
+              "endpoint": "2p7yfffm4w4enddp2ksrz2p3fe-jgnjkezjhu5u5ns6nzvttknuce.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Validate_Silver_Quality",
+        "dependsOn": [
+          {
+            "activity": "Sync_DimCustomer",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": {
+                "value": "-- Purpose: Insert new customers from Silver into DimCustomer\r\n\r\n-- find new customer\r\nWITH NewCustomers AS (\r\n    SELECT DISTINCT --eliminate redundant customer\r\n        TRIM(s.CustomerName) AS CustomerName\r\n\r\n    FROM ManufacturingLakehouse.dbo.lab_silver_sales_dataflow AS s\r\n\r\n    WHERE s.CustomerName IS NOT NULL\r\n      AND TRIM(s.CustomerName) <> ''\r\n\r\n      AND NOT EXISTS ( --check if customer name not exists in warehouse\r\n          SELECT 1\r\n          FROM dbo.DimCustomer AS d\r\n          WHERE TRIM(d.CustomerName) = TRIM(s.CustomerName)\r\n      )\r\n)\r\n\r\n-- this is the latest part: writing the whole process into table\r\nINSERT INTO dbo.DimCustomer (CustomerKey, CustomerName)\r\n\r\n-- create new key\r\nSELECT \r\n    (SELECT COALESCE(MAX(CustomerKey), 0)   -- find biggest key, if table is empty, consider zero\r\n     FROM dbo.DimCustomer)\r\n    + ROW_NUMBER() OVER (ORDER BY CustomerName), -- giving 1,2,.. to new customers\r\n-- so new customer keys will be max + 1,2,3,...\r\n    CustomerName\r\n\r\nFROM NewCustomers;",
+                "type": "Expression"
+              },
+              "type": "NonQuery"
+            }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        },
+        "linkedService": {
+          "name": "ManufacturingWarehouse",
+          "properties": {
+            "type": "DataWarehouse",
+            "typeProperties": {
+              "artifactId": "751156ba-1424-9799-4041-168a7d2b7d96",
+              "endpoint": "2p7yfffm4w4enddp2ksrz2p3fe-jgnjkezjhu5u5ns6nzvttknuce.datawarehouse.fabric.microsoft.com",
+              "workspaceId": "00000000-0000-0000-0000-000000000000"
+            },
+            "annotations": []
+          }
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Sync_DimCustomer",
+        "dependsOn": [
+          {
+            "activity": "Run_Dataflow_Cleaning",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

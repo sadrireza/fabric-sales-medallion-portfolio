@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Dataflow",
+    "displayName": "DF_Sales_Cleaning_Lab"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "499cc46a-6d22-81b2-49f5-5c0794eb8ce8"
+  }
+}
