@@ -58,6 +58,18 @@ customer comparisons, and month-over-month analysis.
 
 Note: December 2026 is a partial reporting month.
 
+
+## Pipeline Execution
+
+![Successful Fabric Pipeline Run](pipeline-run-success.png)
+
+The Fabric pipeline successfully completed all six activities,
+including data ingestion, transformation, customer synchronization,
+data quality validation, and Warehouse loading.
+
+Test case: Order 1015 for a new customer (Tesla)
+was processed successfully.
+
 ## Key Features
 
 - Automated data ingestion and transformation
