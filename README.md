@@ -6,24 +6,38 @@ An end-to-end sales data engineering and business intelligence project built usi
 
 The project demonstrates how to ingest, transform, validate, and model sales data, then deliver business insights through Power BI.
 
+
 ## Architecture
 
-**Source (Lakehouse Sales Table)**  
-↓  
-**Copy Job → Bronze Layer**  
-↓  
-**Dataflow Gen2 → Cleaned Silver Layer**  
-↓  
-**Customer Dimension Synchronization**  
-↓  
-**Data Quality Validation**  
-↓  
-**Warehouse FactSales MERGE**  
-↓  
-**Semantic Model → Power BI Dashboard**
+```mermaid
+flowchart TD
+    A["Source: Lakehouse Sales Table"]
+    B["Copy Job: Bronze Layer"]
+    C["PySpark Notebook: Silver & Gold"]
+    D["Dataflow Gen2: Cleaned Silver"]
+    E["Sync_DimCustomer"]
+    F["Validate_Silver_Quality"]
+    G["Warehouse: MERGE FactSales"]
+    H["Semantic Model"]
+    I["Power BI Report"]
 
-A parallel PySpark notebook processes data through additional Silver and Gold transformations.
+    A --> B
+    B --> C
+    B --> D
+    D --> E
+    E --> F
+    F --> G
+    G --> H
+    H --> I
 
+    classDef source fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef transform fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef warehouse fill:#f3e8ff,stroke:#9333ea,color:#581c87
+
+    class A,B source
+    class C,D,E,F transform
+    class G,H,I warehouse
+```
 ## Technologies Used
 
 - Microsoft Fabric Data Factory
